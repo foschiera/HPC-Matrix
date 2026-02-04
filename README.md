@@ -1,2 +1,3 @@
 # HPC
-Matriz Multiplication performance measurer via different computational models
+
+Matriz Multiplication via different computational methods in order to measure performance 
