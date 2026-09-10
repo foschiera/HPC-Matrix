@@ -56,29 +56,44 @@ ctest --test-dir build-sanitize --output-on-failure
 
 ## Run the benchmark
 
-The default experiment tests sizes 128, 256, and 512 with five repetitions:
+The easiest way to get started on Linux or macOS is the helper script. It
+configures an optimized build, recompiles only when necessary, and runs the
+benchmark:
 
 ```bash
-./build/hpc_benchmark
+./benchmark.sh --quick
 ```
 
-A custom experiment can select algorithms, matrix sizes, thread counts, and the
-random seed:
+Other common commands are:
 
 ```bash
-./build/hpc_benchmark \
-  --sizes 128,256,512,1024 \
-  --algorithms naive,ikj,blocked,threaded \
-  --threads 1,2,4,8 \
-  --repetitions 10 \
-  --block-size 64 \
-  --seed 42 \
-  --output results/benchmark.csv
+# Show all options and examples
+./benchmark.sh --help
+
+# Run the default benchmark
+./benchmark.sh
+
+# Run a single algorithm and matrix size
+./benchmark.sh --size 512 --algorithm blocked
+
+# Measure thread scaling
+./benchmark.sh --size 512 --algorithm threaded --threads 1,2,4,8
+
+# Run the extended preset
+./benchmark.sh --full
 ```
 
-Use `./build/hpc_benchmark --help` to list every option. Each case includes one
-untimed warm-up run. The CSV output records median and minimum execution time,
-standard deviation, GFLOP/s, speedup relative to the naive case, and a checksum.
+The executable also accepts short options such as `-s`, `-a`, `-t`, `-r`, and
+`-o`. Run `./benchmark.sh --help` for the complete reference. The default CSV is
+created at `results/benchmark.csv`, including its parent directory when needed.
+
+On Windows, use the CMake build commands above and run
+`build\Release\hpc_benchmark.exe --help` (multi-configuration generator) or
+`build\hpc_benchmark.exe --help` (single-configuration generator).
+
+Each benchmark case includes one untimed warm-up run. The CSV output records
+median and minimum execution time, standard deviation, GFLOP/s, speedup relative
+to the naive case, and a checksum.
 
 If `naive` is omitted, speedup is reported as zero because no baseline was
 measured for that matrix size.

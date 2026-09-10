@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <functional>
 #include <iomanip>
@@ -74,42 +75,73 @@ std::vector<std::size_t> parse_numbers(const std::string &value) {
 }
 
 void print_help(const char *program) {
-  std::cout << "Usage: " << program << " [options]\n\n"
-            << "  --sizes N,N             Square matrix sizes (default: 128,256,512)\n"
-            << "  --algorithms A,A        naive,ikj,blocked,threaded\n"
-            << "  --threads N,N           Thread counts (default: 1,2,4)\n"
-            << "  --repetitions N         Timed runs per case (default: 5)\n"
-            << "  --block-size N          Tile size (default: 64)\n"
-            << "  --seed N                Random seed (default: 42)\n"
-            << "  --output PATH           CSV output (default: results/benchmark.csv)\n"
-            << "  --help                  Show this message\n";
+  std::cout << "HPC-Matrix benchmark\n\n"
+            << "Usage:\n"
+            << "  " << program << " [options]\n"
+            << "  ./benchmark.sh [options]  (build and run from the project root)\n\n"
+            << "Presets:\n"
+            << "  --quick                 Fast smoke benchmark (128,256; 3 runs)\n"
+            << "  --full                  Extended benchmark (up to 1024; 10 runs)\n\n"
+            << "Options:\n"
+            << "  -s, --sizes N,N         Square matrix sizes (default: 128,256,512)\n"
+            << "      --size N            Alias for a single size\n"
+            << "  -a, --algorithms A,A    naive,ikj,blocked,threaded\n"
+            << "      --algorithm A       Alias for a single algorithm\n"
+            << "  -t, --threads N,N       Thread counts (default: 1,2,4)\n"
+            << "  -r, --repetitions N     Timed runs per case (default: 5)\n"
+            << "  -b, --block-size N      Tile size (default: 64)\n"
+            << "      --seed N            Random seed (default: 42)\n"
+            << "  -o, --output PATH       CSV file (default: results/benchmark.csv)\n"
+            << "      --list-algorithms   List available algorithms\n"
+            << "  -h, --help              Show this message\n\n"
+            << "Examples:\n"
+            << "  ./benchmark.sh --quick\n"
+            << "  ./benchmark.sh --size 512 --algorithm threaded --threads 1,2,4,8\n"
+            << "  " << program << " -s 256,512 -r 10 -o results/run.csv\n";
 }
 
 Options parse_options(const int argc, char **argv) {
   Options options;
   for (int index = 1; index < argc; ++index) {
     const std::string argument = argv[index];
-    if (argument == "--help") {
+    if (argument == "--help" || argument == "-h") {
       print_help(argv[0]);
       std::exit(EXIT_SUCCESS);
+    }
+    if (argument == "--list-algorithms") {
+      std::cout << "naive\nikj\nblocked\nthreaded\n";
+      std::exit(EXIT_SUCCESS);
+    }
+    if (argument == "--quick") {
+      options.sizes = {128, 256};
+      options.threads = {1, 2, 4};
+      options.repetitions = 3;
+      continue;
+    }
+    if (argument == "--full") {
+      options.sizes = {128, 256, 512, 1024};
+      options.threads = {1, 2, 4, 8};
+      options.repetitions = 10;
+      continue;
     }
     if (index + 1 >= argc) {
       throw std::invalid_argument("missing value for " + argument);
     }
     const std::string value = argv[++index];
-    if (argument == "--sizes") {
+    if (argument == "--sizes" || argument == "--size" || argument == "-s") {
       options.sizes = parse_numbers(value);
-    } else if (argument == "--algorithms") {
+    } else if (argument == "--algorithms" || argument == "--algorithm" ||
+               argument == "-a") {
       options.algorithms = split(value);
-    } else if (argument == "--threads") {
+    } else if (argument == "--threads" || argument == "-t") {
       options.threads = parse_numbers(value);
-    } else if (argument == "--repetitions") {
+    } else if (argument == "--repetitions" || argument == "-r") {
       options.repetitions = parse_numbers(value).front();
-    } else if (argument == "--block-size") {
+    } else if (argument == "--block-size" || argument == "-b") {
       options.block_size = parse_numbers(value).front();
     } else if (argument == "--seed") {
       options.seed = static_cast<std::uint32_t>(std::stoul(value));
-    } else if (argument == "--output") {
+    } else if (argument == "--output" || argument == "-o") {
       options.output = value;
     } else {
       throw std::invalid_argument("unknown option: " + argument);
@@ -200,6 +232,10 @@ Result run_case(const std::size_t size, const std::string &algorithm,
 }
 
 void write_csv(const std::string &path, const std::vector<Result> &results) {
+  const std::filesystem::path output_path(path);
+  if (output_path.has_parent_path()) {
+    std::filesystem::create_directories(output_path.parent_path());
+  }
   std::ofstream output(path);
   if (!output) {
     throw std::runtime_error("could not open output file: " + path);
@@ -237,8 +273,14 @@ int main(int argc, char **argv) {
         const std::vector<std::size_t> thread_counts =
             algorithm == "threaded" ? options.threads : std::vector<std::size_t>{1};
         for (const std::size_t threads : thread_counts) {
+          std::cout << "Running N=" << size << ", algorithm=" << algorithm;
+          if (algorithm == "threaded") {
+            std::cout << ", threads=" << threads;
+          }
+          std::cout << "..." << std::flush;
           Result result =
               run_case(size, algorithm, threads, options, left, right, reference);
+          std::cout << " done\n";
           if (algorithm == "naive") {
             baselines[size] = result.median_ms;
           }
